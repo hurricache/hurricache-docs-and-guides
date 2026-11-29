@@ -1,0 +1,4 @@
+# HurriCache Python client — install from the client repo (editable) or from your package index:
+#   pip install -e /path/to/hurricache-python-client
+#   (для локальных прогонов: pip install -e /ext/hurricache-python-client)
+grpcio>=1.60

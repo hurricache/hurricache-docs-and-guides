@@ -8,8 +8,8 @@ does not expose locks).
 
 | Level | Read | Write | Closest Redis pattern |
 |---|---|---|---|
-| `READ` | all clients read in parallel | owner only | no equivalent — GET does not lock |
-| `WRITE` | owner only | owner only | SET NX EX, without a read/write distinction |
+| `READ` | all clients read in parallel | nobody (owner included) | no equivalent — GET does not lock |
+| `WRITE` | all clients read in parallel | owner only | SET NX EX, without a read/write distinction |
 | `GLOBAL` | owner only | owner only | no client-side global locks in Redis |
 
 ## Java API

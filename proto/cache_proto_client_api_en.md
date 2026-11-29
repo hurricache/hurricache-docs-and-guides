@@ -198,7 +198,7 @@ The server uses a single error mapping (`checkError`):
 - The lock owner id is taken from **`Key.clientId`**, and `LockRequest.clientId` must also be set (`has_clientid` is checked on the request itself) — fill in both fields.
 - Without `clientId`, an **anonymous lock** (`lockedBy=0`) is created, which anyone can release.
 - **Important divergence from the proto comment**: `lockDuration` is treated by the server not as a duration in ms but as an **absolute expiration time in epoch seconds**, written directly into `lockedTill`. If unset, the lock is permanent (`UINT32_MAX`).
-- Access semantics (`canAccess`): the owner has full access except under `READ_LOCK` (with `READ_LOCK` nobody can write, including the owner); `WRITE_LOCK`/`GLOBAL` fully block everyone else; an expired lock is released automatically.
+- Access semantics (`canAccess`): under `READ_LOCK` everyone reads and nobody writes (including the owner); under `WRITE_LOCK` everyone reads and only the owner writes; under `GLOBAL` only the owner reads and writes; an expired lock is released automatically.
 - A repeated `lockObject` by the owner is allowed (lock refresh).
 - `unlockObject` is idempotent: unlocking an unlocked/expired key succeeds. A lock can be released by the owner, SYSTEM_ADMIN, or anyone if the lock is expired/anonymous.
 - Locks are replicated (`LOCK_REQUEST`/`UNLOCK_REQUEST`) only on success.
@@ -231,7 +231,7 @@ The server uses a single error mapping (`checkError`):
   - MAP → parallel arrays `key_unordered[]` + `value_unordered[]` (paired by index).
   - ORDERED_MAP → `key_ordered[]` + `value_unordered[]` (paired by index; in `getElementsInRange` the value is appended before the key, but pairs still match by index).
 - `getElementsInRange`: the range is **inclusive `[pos, end]`**; default `end` = size-1; for ORDERED_* `pos`/`end` are weights (min/max); `reverse=true` walks backwards. An empty container or incompatible type → `INTERNAL` (unlike `getContainer`, where an empty container simply yields an empty stream).
-- The container's reader lock is held for the **entire stream** — a long read blocks writers; always drain the stream and never abandon it.
+- The container's reader lock is **not** held for the entire stream: the criteria selection happens under a short lock (ORDERED_SET/SET — an element snapshot; LIST/VECTOR — index-cursor windows, SCAN-like: concurrent modification may cause skips/duplicates; ORDERED_MAP/HASHMAP — a key snapshot, values fetched batch-wise under a short lock, keys deleted after the snapshot are skipped). Writers are not blocked by a stream.
 
 ### 4.6.1 `getAndDeleteElementsInRange` (streamed delete)
 
