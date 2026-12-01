@@ -2,6 +2,11 @@
 
 Path: start a standalone node → connect the Java client → first write, read and CAS.
 
+You need Docker, JDK 16 or newer, and Maven. Install the
+[HurriCache Java client](https://github.com/hurricache/hurricache-java-client) by running
+`mvn install -DskipTests` from its checkout. The quickstart uses the resulting
+`com.hurricache:hurricache-client:1.0-SNAPSHOT` in your local Maven repository.
+
 ## 1. Start a node
 
 ```bash
@@ -13,58 +18,37 @@ docker run -d --name hurricache-dev \
 The gRPC API listens on `127.0.0.1:50000`. No config needed — a default one is baked
 into the image (1024 partitions, RESP connector on 6379, snapshots enabled).
 
-## 2. Connect (Java)
+Check `docker logs hurricache-dev` and wait for `FastCache Server started`
+before running the example.
 
-```java
-import com.hurricache.client.FastCacheAsyncStandaloneClient;
-import com.hurricache.client.intf.Variant;
-import java.time.Duration;
+## 2. Run the Java quickstart
 
-var cache = new FastCacheAsyncStandaloneClient(
-        "127.0.0.1", 50000, 0, Duration.ofSeconds(5));
+From the root of this repository, build and run
+[Quickstart.java](java/src/main/java/com/hurricache/examples/Quickstart.java).
+
+```bash
+mvn -f getting-started/java/pom.xml compile exec:java
 ```
 
-All calls return `CompletableFuture` — use `.get()` for simplicity or a future pipeline
-in production.
+The program connects to `127.0.0.1:50000` by default. Set `HURRICACHE_HOST`
+or `HURRICACHE_PORT` to connect to a different standalone endpoint.
 
-## 3. First write and read
+The example waits for each asynchronous call with `.get()` so you can follow the
+operations in order. A successful run prints the following results.
 
-```java
-// Strict creation: a second create on the same key is an error
-cache.create("user:1:visits", Variant.ofLong(1)).get();
+- `Read int64: 1` after creating and reading a typed scalar.
+- `After increment: 2` and `After CAS: 10` after two atomic updates.
+- `First queued job: job-1` after enqueuing two items and popping the head.
+- `Remaining data TTL:` followed by a value between 1 and 300,000 ms.
 
-Variant v = cache.get("user:1:visits").get();
-System.out.println(v.longValue()); // 1 — an int64, not a string
-```
+Each run uses its own key prefix and creates keys with a five-minute data TTL.
 
-## 4. Atomics and CAS
+## 3. Try snapshot recovery
 
-```java
-cache.add("user:1:visits", null, 1).get();          // 2
-
-// Optimistic state transition — one RPC instead of WATCH/MULTI/EXEC
-var res = cache.compareAndSet("user:1:visits", 2, 10).get();
-System.out.println(res.getResult());                // true if the current value was 2
-```
-
-## 5. A container
-
-```java
-cache.createQueue("jobs", java.util.List.of(Variant.ofBytes("job-1".getBytes()))).get();
-cache.pushTail("jobs", java.util.List.of(Variant.ofBytes("job-2".getBytes()))).get();
-
-Variant job = cache.popHead("jobs").get(); // atomic: exactly one worker gets the task
-```
-
-## 6. TTL and persistence
-
-```java
-cache.setTtl("user:1:visits", 300_000).get(); // data TTL is in milliseconds
-System.out.println(cache.getTtl("user:1:visits").get());
-```
-
-Snapshots are on by default in the standalone image: write a key, restart the container
-(`docker restart hurricache-dev`), read the key back — it is still there.
+Snapshots are enabled by default in the standalone image. To check recovery,
+create a separate key without a TTL, wait for a snapshot, then run
+`docker restart hurricache-dev` and read the same key. See the
+[snapshot guide](../operations/operations_en.md#snapshots) for the snapshot interval.
 
 ## Next steps
 
