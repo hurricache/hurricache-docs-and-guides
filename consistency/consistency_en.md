@@ -42,6 +42,33 @@ timestamps in the message. This protects newer data — it is not a failure: the
 decides whether to re-read and retry or to give up. See
 [../error-handling](../error-handling).
 
+### Run the Java example
+
+Start a standalone node and install the Java SDK as described in
+[Getting Started](../getting-started/getting_started_en.md). From the repository root,
+run [ConsistencyExample.java](java/src/main/java/com/hurricache/examples/ConsistencyExample.java).
+
+```sh
+mvn -f consistency/java/pom.xml compile exec:java
+```
+
+The example connects to `127.0.0.1:50000` by default. To use another endpoint, set
+`HURRICACHE_HOST` or `HURRICACHE_PORT`.
+
+The Java SDK normally stamps requests with the current time. This example uses the
+SDK's generated gRPC stubs and sets the `x-hc-client-ts-bin` timestamp explicitly
+to reproduce a delayed write. After creating a fresh int64 key with value `10`,
+it stamps an update to `15` and holds it back. A second later it writes `20`,
+then sends the held update with its original timestamp. The server rejects the
+delayed update, and a fresh read verifies that `20` is still stored.
+
+```text
+Created value: 10
+Newer update accepted: 20
+Delayed update to 15: ABORTED
+Final value: 20
+```
+
 ## State restore
 
 If a replica rejects a command (state divergence), the sender does not retry the delta —
