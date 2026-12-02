@@ -66,8 +66,8 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant B1 как Bidder 1 (140)
-    participant B2 как Bidder 2 (150)
+    participant B1 as Bidder 1 (140)
+    participant B2 as Bidder 2 (150)
     participant HC as HurriCache
 
     Note over HC: best = 100100 (100, bidder 1)

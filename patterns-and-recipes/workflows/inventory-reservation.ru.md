@@ -52,9 +52,9 @@ flowchart TD
     A[Резерв qty по SKU] --> B[Прочитать stock]
     B --> C{stock >= qty?}
     C -- нет --> D[soldout]
-    C -- да --> E[CAS: stock, cur -> cur - qty]
+    C -- да --> E["CAS: stock, cur -> cur - qty"]
     E -- конфликт --> B
-    E -- успех --> F[create(resv:id, qty, ttl)]
+    E -- успех --> F["create(resv:id, qty, ttl)"]
     F --> G[reserved]
     H[TTL резерва истёк] --> I[Бронь аннулирована движком]
 ```
@@ -63,8 +63,8 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant B1 как Покупатель 1 (резерв 4)
-    participant B2 как Покупатель 2 (резерв 4)
+    participant B1 as Покупатель 1 (резерв 4)
+    participant B2 as Покупатель 2 (резерв 4)
     participant HC as HurriCache
 
     B1->>HC: get(stock) → 5

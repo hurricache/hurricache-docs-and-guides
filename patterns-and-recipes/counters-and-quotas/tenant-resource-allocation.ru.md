@@ -67,8 +67,8 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant A как Арендатор A (700)
-    participant B как Арендатор B (700)
+    participant A as Арендатор A (700)
+    participant B as Арендатор B (700)
     participant HC as HurriCache
 
     A->>HC: CAS(usage:a 0→700) OK, CAS(pool 1500→800) OK

@@ -48,24 +48,24 @@ if pool >= CHUNK:
 ```mermaid
 flowchart TD
     A[Узлу нужна квота] --> B{Есть локальный эскроу?}
-    B -- да --> C[sub(эскроу, 1): потратить]
+    B -- да --> C["sub(эскроу, 1): потратить"]
     B -- нет --> D[Прочитать pool]
     D --> E{pool >= CHUNK?}
     E -- нет --> F[Отказ: квота исчерпана]
     E -- да --> G[CAS: pool, cur -> cur - CHUNK]
     G -- конфликт --> D
-    G -- успех --> H[add(эскроу, CHUNK)]
+    G -- успех --> H["add(эскроу, CHUNK)"]
     H --> C
     C --> I[Операция выполнена локально]
-    J[Узел завершил работу] --> K[add(pool, leftover); exchange(эскроу, 0)]
+    J[Узел завершил работу] --> K["add(pool, leftover); exchange(эскроу, 0)"]
 ```
 
 ## 6. Диаграмма последовательности
 
 ```mermaid
 sequenceDiagram
-    participant N1 как Узел 1 (резерв 1000)
-    participant N2 как Узел 2 (резерв 1000)
+    participant N1 as Узел 1 (резерв 1000)
+    participant N2 as Узел 2 (резерв 1000)
     participant HC as HurriCache
 
     N1->>HC: get(pool) → 1500

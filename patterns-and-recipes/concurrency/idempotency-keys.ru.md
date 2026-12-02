@@ -72,7 +72,7 @@ sequenceDiagram
     participant C3 as Запрос req-2
     participant HC as HurriCache
 
-    par гонка за билетом
+    par гонка
         C1->>HC: create(idem:req-1, 100, ttl)
         C2->>HC: create(idem:req-1, 100, ttl)
     end

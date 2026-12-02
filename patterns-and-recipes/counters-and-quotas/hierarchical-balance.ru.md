@@ -64,8 +64,8 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant A как Клиент A (списание 700)
-    participant B как Клиент B (списание 700)
+    participant A as Клиент A (списание 700)
+    participant B as Клиент B (списание 700)
     participant HC as HurriCache
 
     A->>HC: lock(balances, WRITE, client_id=101)

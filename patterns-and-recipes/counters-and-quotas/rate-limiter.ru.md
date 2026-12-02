@@ -50,11 +50,11 @@ else:
 
 ```mermaid
 flowchart TD
-    A[Запрос на шлюзе] --> B[prev = atomic_add(counter, 1)]
+    A[Запрос на шлюзе] --> B["prev = atomic_add(counter, 1)"]
     B --> C{prev < LIMIT?}
     C -- да --> D[Допустить запрос]
     C -- нет --> E[Отклонить: 429]
-    B -- NOT_FOUND --> F[create(counter, 1, ttl=window)]
+    B -- NOT_FOUND --> F["create(counter, 1, ttl=window)"]
     F -- создан --> D
     F -- уже есть --> B
     G[TTL истёк] --> H[Ключ исчезает: новое окно с чистого счётчика]
@@ -64,8 +64,8 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant G1 как Шлюз 1 (8 запросов)
-    participant G2 как Шлюз 2 (8 запросов)
+    participant G1 as Шлюз 1 (8 запросов)
+    participant G2 as Шлюз 2 (8 запросов)
     participant HC as HurriCache
 
     G1->>HC: create(counter, 1, ttl=2s)

@@ -62,9 +62,9 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant S1 как Источник 1 (50 событий)
-    participant S2 как Источник 2 (50 событий)
-    participant B как Биллинг
+    participant S1 as Источник 1 (50 событий)
+    participant S2 as Источник 2 (50 событий)
+    participant B as Биллинг
     participant HC as HurriCache
 
     par параллельный учёт
