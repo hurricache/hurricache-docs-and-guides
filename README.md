@@ -13,7 +13,7 @@
 | [lifecycle](lifecycle) | TTL данных (мс) vs TTL лока (с) vs stability window, удаление (RU/EN) |
 | [performance](performance) | Производительность клиента: futures, сжатие, хинты, таймауты (RU/EN) |
 | [migration](migration) | Пошаговая миграция с Redis, грабли (RU/EN) |
-| [clients](clients) | Описание gRPC API для авторов клиентов (RU/EN) |
+| [clients](clients) | Описание gRPC API для авторов клиентов и пример с grpcurl ([RU](proto/grpcurl_walkthrough_ru.md), [EN](proto/grpcurl_walkthrough_en.md)) |
 | [cluster-compose](cluster-compose) | Готовый docker-compose 3-нодного кластера + генератор конфигов |
 | [charging-emulator](charging-emulator) | Нагрузочный эмулятор чарджинга с контролем минуса: HurriCache (CAS) vs PostgreSQL |
 | [dashboards](dashboards) | Дашборды Grafana (обзор, скаляры, контейнеры, репликация, RESP, client API) |

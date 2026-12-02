@@ -1,0 +1,15 @@
+{
+  "key": {
+    "payload": {
+      "payload": "Z3JwY3VybDpoZWxsbw==",
+      "size": 13
+    }
+  },
+  "value": {
+    "value": {
+      "payload": "aGVsbG8gSHVycmlDYWNoZQ==",
+      "size": 16
+    },
+    "valueType": "BYTES"
+  }
+}

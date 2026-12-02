@@ -1,0 +1,13 @@
+name: hurricache-grpc-check
+
+services:
+  cache:
+    image: alexaborisov/fastcache-standalone-noavx512:26.48
+    volumes:
+      - ./standalone.yaml:/app/cache-config.yaml:ro
+
+  grpcurl:
+    image: fullstorydev/grpcurl:v1.9.3
+    network_mode: service:cache
+    volumes:
+      - ./target:/protos:ro

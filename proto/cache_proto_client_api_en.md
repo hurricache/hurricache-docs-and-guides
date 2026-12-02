@@ -5,6 +5,8 @@ Sources: `grpc/proto/cache.proto`, `grpc/src/async_server.cxx`,
 `grpc/src/async_server_raw.cxx`, `grpc/src/async_server_lists.cxx`,
 `grpc/src/async_server_hashes.cxx`, `grpc/src/async_server_atomics.cxx`.
 
+To make your first raw gRPC calls, follow the [grpcurl walkthrough](grpcurl_walkthrough_en.md).
+
 ---
 
 ## 1. Overview
