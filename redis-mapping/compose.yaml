@@ -1,0 +1,12 @@
+name: hurricache-redis-mapping
+
+services:
+  redis:
+    image: redis:7-alpine
+
+  cache:
+    image: alexaborisov/fastcache-standalone-noavx512:26.48
+    ports:
+      - "127.0.0.1:50015:50000"
+    volumes:
+      - ./standalone.yaml:/app/cache-config.yaml:ro

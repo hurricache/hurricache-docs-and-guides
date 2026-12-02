@@ -13,6 +13,75 @@ HurriCache имеет два входа:
 (например `FastCacheAsyncStandaloneClient` или cluster-aware клиент).
 Все методы асинхронные и возвращают `CompletableFuture`.
 
+## Пример: счётчики посещений
+
+Выполните одну и ту же последовательность в Redis и через Java SDK HurriCache.
+Для примера нужны Docker с Compose, Maven и JDK, на котором собран Java SDK.
+Если SNAPSHOT клиента ещё не установлен, запустите `mvn install -DskipTests`
+из каталога с исходным кодом клиента. См. [быстрый старт на Java](../getting-started/getting_started_ru.md).
+
+Остальные команды выполняйте из корня этого репозитория. Compose публикует
+gRPC-порт HurriCache по адресу `127.0.0.1:50015`. Команды Redis выполняются
+внутри контейнера Redis. [Файл Compose](compose.yaml)
+
+```sh
+docker compose -f redis-mapping/compose.yaml up -d
+docker compose -f redis-mapping/compose.yaml exec -T redis redis-cli PING
+docker compose -f redis-mapping/compose.yaml logs --follow cache
+```
+
+Redis должен ответить `PONG`. Дождитесь строки `FastCache Server started` в логах
+HurriCache и нажмите Ctrl+C для выхода из просмотра.
+
+### Выполните команды Redis
+
+Файл команд сначала удаляет два ключа примера. Его можно запускать повторно
+во временном экземпляре Redis. [visits.redis](visits.redis)
+
+```sh
+cat redis-mapping/visits.redis | docker compose -f redis-mapping/compose.yaml exec -T redis redis-cli --no-raw -e
+```
+
+### Запустите пример на Java
+
+При каждом запуске клиент использует уникальный префикс ключей и создаёт оба
+ключа с TTL данных в пять минут. [RedisMappingExample.java](java/src/main/java/com/hurricache/examples/RedisMappingExample.java)
+
+В PowerShell выполните следующие команды.
+
+```powershell
+$env:HURRICACHE_HOST = '127.0.0.1'
+$env:HURRICACHE_PORT = '50015'
+mvn -f redis-mapping/java/pom.xml compile exec:exec
+```
+
+В Bash выполните следующую команду.
+
+```sh
+HURRICACHE_HOST=127.0.0.1 HURRICACHE_PORT=50015 mvn -f redis-mapping/java/pom.xml compile exec:exec
+```
+
+### Сравните результаты
+
+| Команда Redis | Вызов HurriCache Java | Ожидаемый результат |
+|---|---|---|
+| `SET mapping:visits 10 NX PX 300000` | `create(..., Variant.ofLong(10), Duration.ofMinutes(5), ...)` | Оба вызова создают счётчик. Redis выводит `OK`. |
+| `SET mapping:visits 99 NX PX 300000` | `create(..., Variant.ofLong(99), ...)` | Redis выводит `(nil)`. В Java future завершается с ошибкой `ALREADY_EXISTS`. Счётчик остаётся равным `10`. |
+| `PTTL mapping:visits` | `getTtl(key)` | Оба вызова возвращают оставшийся TTL данных в миллисекундах, от 1 до 300 000. |
+| `INCRBY mapping:visits 5`, затем `GET mapping:visits` | `add(..., 5L, ...)`, затем `get(key)` | Redis возвращает новый результат инкремента `15`. Java возвращает предыдущее значение `10`, а при чтении выдаёт `15`. |
+| `GETDEL mapping:visits`, затем `GET mapping:visits` | `pop(key)`, затем `get(key)` | Оба вызова возвращают `15` и удаляют счётчик. Следующее чтение даёт `(nil)` в Redis и `NOT_FOUND` в Java. |
+| `HSET mapping:profile visits 10` | `createMap(..., fields, ...)` | Оба вызова записывают поле `visits`. Redis сообщает о добавлении одного поля. |
+| `HINCRBY mapping:profile visits 5`, затем `HGET mapping:profile visits` | `addInContainer(key, field, 5L)`, затем `getInContainer(key, field)` | Redis возвращает `15` после инкремента. Java возвращает `10`. Оба чтения дают `15`. |
+
+`createMap` создаёт новую мапу в HurriCache. Ниже в таблице маппинга хэшей
+также описана запись в уже существующий контейнер.
+
+После проверки остановите контейнеры примера и удалите их тома.
+
+```sh
+docker compose -f redis-mapping/compose.yaml down --volumes
+```
+
 ## Кластерный режим: relay и MOVED
 
 Количество шардов задаётся конфигурацией (`partitions` в конфиге ноды, по умолчанию 1024).
@@ -41,7 +110,7 @@ HurriCache имеет два входа:
 | `GETDEL` | `pop(key)` → `Variant` | relay | Атомарный get-and-delete одним запросом |
 | `GETEX` | `get(key)` + `setTtl(key, ttl)` | relay | Двумя вызовами |
 | `MGET` / `MSET` | несколько `get` / `create`/`update` | per-key | Пакетного аналога нет; конвейеризируйте futures |
-| `INCR` / `INCRBY` | `add(key, hint, delta)` → `Number` | relay | Нативная int64-атомика |
+| `INCR` / `INCRBY` | `add(key, hint, delta)` → `Number` | relay | Нативная int64-атомика. Java возвращает предыдущее значение. |
 | `DECR` / `DECRBY` | `sub(key, hint, delta)` | relay | |
 | `INCRBYFLOAT` | `add(key, hint, doubleDelta)` | relay | double-атомика |
 | `APPEND` / `SETRANGE` / `GETRANGE` / `STRLEN` | — | relay | Только RESP (сырые байтовые операции) |
@@ -72,7 +141,7 @@ HurriCache имеет два входа:
 | `HEXISTS` | `containsKey(key, field)` | relay | |
 | `HLEN` | `getSize(key)` | relay | |
 | `HKEYS` / `HVALS` | `getMap(key)` → `keySet()` / `values()` | relay | |
-| `HINCRBY` / `HINCRBYFLOAT` | `addInContainer(key, field, delta)` | relay | Атомика по полю контейнера |
+| `HINCRBY` / `HINCRBYFLOAT` | `addInContainer(key, field, delta)` | relay | Атомика по полю контейнера. Java возвращает предыдущее значение. |
 | `HSTRLEN` / `HRANDFIELD` / `HSCAN` | — | relay | Только RESP |
 
 ## Списки → LinkedList / ArrayList / FIFO queue

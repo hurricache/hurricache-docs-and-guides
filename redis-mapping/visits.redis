@@ -1,0 +1,11 @@
+DEL mapping:visits mapping:profile
+SET mapping:visits 10 NX PX 300000
+SET mapping:visits 99 NX PX 300000
+PTTL mapping:visits
+INCRBY mapping:visits 5
+GET mapping:visits
+GETDEL mapping:visits
+GET mapping:visits
+HSET mapping:profile visits 10
+HINCRBY mapping:profile visits 5
+HGET mapping:profile visits
