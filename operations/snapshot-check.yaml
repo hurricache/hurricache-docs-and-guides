@@ -1,0 +1,12 @@
+cache_server_ip: 0.0.0.0
+cache_port: 50000
+partitions: 32
+num_threads: 1
+hello_delay: 2
+force_start_delay: 5
+storage_directory: /snapshots
+snapshot_interval_sec: 5
+snapshot_change_threshold: 1
+redis_connector:
+  port: 6379
+  workers: 1

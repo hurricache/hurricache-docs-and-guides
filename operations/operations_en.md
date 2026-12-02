@@ -30,13 +30,102 @@ A partition snapshot is stamped **at the start** of serialization, so
 (in development): when a node recovers, only keys changed after this time will be
 transferred.
 
+### Verify the Compose metrics
+
+Use a disposable copy of the repository that includes `cluster-compose/`, `dashboards/`,
+and `grafana/`. The demo rewrites `cluster-compose/configs/` at startup. It uses host
+networking and fixed container names, so run one copy at a time with the required ports
+available. Keep LF line endings in `entrypoint.sh`. See the
+[Docker host networking requirements](https://docs.docker.com/engine/network/drivers/host/#platform-support).
+
+In the copy's `cluster-compose/` directory, save the following as `.env.ops`. These
+settings use loopback addresses and 32 partitions per node. The first node's
+gRPC port is `55000`, leaving the Getting Started port `50000` available.
+The image override works on CPUs without AVX-512. On a host with AVX-512,
+you can omit `HURRICACHE_CLUSTER_IMAGE` to use the Compose default,
+`alexaborisov/fastcache:26.48`.
+
+```dotenv
+NODE0_IP=127.0.0.1
+NODE1_IP=127.0.0.1
+NODE2_IP=127.0.0.1
+NODE0_CACHE_PORT=55000
+CLUSTER_PARTITIONS=32
+HURRICACHE_CLUSTER_IMAGE=alexaborisov/fastcache-noavx512:26.48
+```
+
+```sh
+docker compose --env-file .env.ops -p hurricache-ops-check config --quiet
+docker compose --env-file .env.ops -p hurricache-ops-check up -d
+docker compose --env-file .env.ops -p hurricache-ops-check logs --follow fastcache-node-0 fastcache-node-1 fastcache-node-2
+```
+
+Once all three nodes log `FastCache Server started`, press Ctrl+C to exit the log
+view, then run the checks from inside the Prometheus container.
+
+```sh
+docker compose --env-file .env.ops -p hurricache-ops-check exec -T prometheus wget -qO- http://127.0.0.1:8080/metrics
+docker compose --env-file .env.ops -p hurricache-ops-check exec -T prometheus wget -qO- http://127.0.0.1:8081/metrics
+docker compose --env-file .env.ops -p hurricache-ops-check exec -T prometheus wget -qO- http://127.0.0.1:8082/metrics
+docker compose --env-file .env.ops -p hurricache-ops-check exec -T prometheus wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22fastcache%22%7D'
+```
+
+Each `/metrics` request should print Prometheus metrics. The last command queries
+`up{job="fastcache"}`. Expect one result for each port, with `"1"` as the second
+element of each `value` array. If an instance shows `"0"` or is missing, wait for
+another five-second scrape and check the node's logs if the result persists.
+
+Stop the disposable stack when finished.
+
+```sh
+docker compose --env-file .env.ops -p hurricache-ops-check down
+```
+
 ## Snapshots
 
-- Two triggers, both configurable: time-based (`interval`, default 300 s) and per-partition
-  change count (`change_threshold`, default 1000).
+- `snapshot_interval_sec` controls how often snapshots are checked (default 300 s).
+  `snapshot_change_threshold` sets the per-partition change threshold (default 1000).
 - Snapshots are background-only — they do not affect the request hot path.
 - Files are written to `storage_directory`; on restart a node restores its data from them.
-- Verify: write a key, restart the container, read the key back — it is still there.
+
+### Verify snapshot recovery
+
+From the repository root, start a disposable standalone node. It checks every five
+seconds, uses a one-change threshold, and stores snapshots in a dedicated Docker
+volume. See the [snapshot check config](snapshot-check.yaml).
+
+Use a fresh container and volume for the exercise. If the names below are in use,
+pick unused names and substitute them throughout.
+
+```sh
+docker run -d --name hurricache-snapshot-check -v "${PWD}/operations/snapshot-check.yaml:/app/cache-config.yaml:ro" -v hurricache-snapshot-check-data:/snapshots alexaborisov/fastcache-standalone-noavx512:latest
+docker run --rm --network container:hurricache-snapshot-check redis:7-alpine redis-cli PING
+```
+
+Repeat `PING` until it returns `PONG`. Write a marker and wait until the second
+command lists a nonempty snapshot file.
+
+```sh
+docker run --rm --network container:hurricache-snapshot-check redis:7-alpine redis-cli SET ops:snapshot-check restored-from-snapshot
+docker exec hurricache-snapshot-check find /snapshots -type f -size +0
+```
+
+The write should return `OK`. After a snapshot file appears, restart the node.
+Wait for `PING` to return `PONG` again, then read the marker.
+
+```sh
+docker restart hurricache-snapshot-check
+docker run --rm --network container:hurricache-snapshot-check redis:7-alpine redis-cli PING
+docker run --rm --network container:hurricache-snapshot-check redis:7-alpine redis-cli --raw GET ops:snapshot-check
+```
+
+The read should print `restored-from-snapshot`. Remove the exercise container
+and its dedicated volume when finished.
+
+```sh
+docker rm -f hurricache-snapshot-check
+docker volume rm hurricache-snapshot-check-data
+```
 
 ## Cluster operations
 

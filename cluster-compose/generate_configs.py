@@ -34,10 +34,12 @@ default_ip = get_host_ip()
 ip_node0 = os.getenv("NODE0_IP") or default_ip
 ip_node1 = os.getenv("NODE1_IP") or default_ip
 ip_node2 = os.getenv("NODE2_IP") or default_ip
+node0_cache_port = int(os.getenv("NODE0_CACHE_PORT") or "50000")
+partitions = int(os.getenv("CLUSTER_PARTITIONS") or "1024")
 
 nodes_data = [
     {
-        "target_ip": ip_node0, "target_port": 50000,
+        "target_ip": ip_node0, "target_port": node0_cache_port,
         "coordinator_ip": ip_node0, "coordinator_port": 51000,
         "replicator_port": 52000, "stat_port": 8080, "cache_cpu_ids": "0,1,2,3", "rep_cpu_ids": "8,9"
     },
@@ -74,7 +76,7 @@ for idx, node in enumerate(nodes_data):
         "cache_port": node["target_port"],
         "coordinator_ip": node["coordinator_ip"],
         "coordinator_port": node["coordinator_port"],
-        "partitions": 1024,
+        "partitions": partitions,
         "num_threads": 4,
         "hello_delay": 10,
         "force_start_delay": 20,

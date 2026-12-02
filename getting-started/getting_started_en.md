@@ -45,10 +45,9 @@ Each run uses its own key prefix and creates keys with a five-minute data TTL.
 
 ## 3. Try snapshot recovery
 
-Snapshots are enabled by default in the standalone image. To check recovery,
-create a separate key without a TTL, wait for a snapshot, then run
-`docker restart hurricache-dev` and read the same key. See the
-[snapshot guide](../operations/operations_en.md#snapshots) for the snapshot interval.
+Snapshots are enabled by default in the standalone image. To see data restored
+after a restart, follow the
+[snapshot recovery walkthrough](../operations/operations_en.md#verify-snapshot-recovery).
 
 ## Next steps
 
