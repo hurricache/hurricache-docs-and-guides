@@ -2,6 +2,11 @@
 
 Путь: поднять standalone-ноду → подключить Java-клиент → первая запись, чтение и CAS.
 
+Понадобятся Docker, JDK 16 или новее и Maven. Чтобы установить
+[Java-клиент HurriCache](https://github.com/hurricache/hurricache-java-client),
+выполните `mvn install -DskipTests` в его репозитории. Пример использует артефакт
+`com.hurricache:hurricache-client:1.0-SNAPSHOT` из локального репозитория Maven.
+
 ## 1. Запуск ноды
 
 ```bash
@@ -13,58 +18,37 @@ docker run -d --name hurricache-dev \
 gRPC API слушает `127.0.0.1:50000`. Конфиг не нужен — дефолтный вшит в образ
 (1024 партиции, RESP-коннектор на 6379, снапшоты включены).
 
-## 2. Подключение (Java)
+Перед запуском примера проверьте `docker logs hurricache-dev` и дождитесь сообщения
+`FastCache Server started`.
 
-```java
-import com.hurricache.client.FastCacheAsyncStandaloneClient;
-import com.hurricache.client.intf.Variant;
-import java.time.Duration;
+## 2. Запуск примера на Java
 
-var cache = new FastCacheAsyncStandaloneClient(
-        "127.0.0.1", 50000, 0, Duration.ofSeconds(5));
+Из корня этого репозитория соберите и запустите
+[Quickstart.java](java/src/main/java/com/hurricache/examples/Quickstart.java).
+
+```bash
+mvn -f getting-started/java/pom.xml compile exec:java
 ```
 
-Все вызовы возвращают `CompletableFuture` — дальше `.get()` для простоты или
-конвейер из futures для продакшна.
+По умолчанию программа подключается к `127.0.0.1:50000`. Для подключения к другой
+standalone-ноде задайте `HURRICACHE_HOST` или `HURRICACHE_PORT`.
 
-## 3. Первая запись и чтение
+Пример дожидается результата каждого асинхронного вызова через `.get()`, чтобы
+операции выполнялись последовательно. При успешном запуске вы увидите следующее.
 
-```java
-// Строгое создание: повторный create того же ключа — ошибка
-cache.create("user:1:visits", Variant.ofLong(1)).get();
+- `Read int64: 1` после создания и чтения типизированного скаляра.
+- `After increment: 2` и `After CAS: 10` после двух атомарных обновлений.
+- `First queued job: job-1` после добавления двух задач и извлечения первой из очереди.
+- `Remaining data TTL:` и значение от 1 до 300 000 мс.
 
-Variant v = cache.get("user:1:visits").get();
-System.out.println(v.longValue()); // 1 — это int64, не строка
-```
+При каждом запуске программа использует свой префикс ключей и создаёт ключи с TTL
+данных в пять минут.
 
-## 4. Атомики и CAS
+## 3. Проверка восстановления из снапшота
 
-```java
-cache.add("user:1:visits", null, 1).get();          // 2
-
-// Оптимистичный переход состояния — один RPC вместо WATCH/MULTI/EXEC
-var res = cache.compareAndSet("user:1:visits", 2, 10).get();
-System.out.println(res.getResult());                // true, если текущее значение было 2
-```
-
-## 5. Контейнер
-
-```java
-cache.createQueue("jobs", java.util.List.of(Variant.ofBytes("job-1".getBytes()))).get();
-cache.pushTail("jobs", java.util.List.of(Variant.ofBytes("job-2".getBytes()))).get();
-
-Variant job = cache.popHead("jobs").get(); // атомарно: задачу получит ровно один воркер
-```
-
-## 6. TTL и persistence
-
-```java
-cache.setTtl("user:1:visits", 300_000).get(); // TTL данных — миллисекунды
-System.out.println(cache.getTtl("user:1:visits").get());
-```
-
-Снапшоты в standalone-образе включены по умолчанию: запишите ключ, перезапустите
-контейнер (`docker restart hurricache-dev`), прочитайте ключ — он на месте.
+Снапшоты в standalone-образе включены по умолчанию. Проверить, как данные
+возвращаются после перезапуска, можно по
+[инструкции по восстановлению из снапшота](../operations/operations_ru.md#проверка-восстановления-из-снапшота).
 
 ## Дальше
 

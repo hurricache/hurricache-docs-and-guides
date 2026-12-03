@@ -1,0 +1,13 @@
+name: hurricache-migration-check
+
+services:
+  redis:
+    image: redis:7-alpine
+
+  cache:
+    image: alexaborisov/fastcache-standalone-noavx512:26.48
+    volumes:
+      - ./standalone.yaml:/app/cache-config.yaml:ro
+
+  client:
+    build: ./rehearsal

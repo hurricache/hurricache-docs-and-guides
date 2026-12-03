@@ -16,8 +16,37 @@
 
 | Метод | Что делает |
 |---|---|
-| `lock(key, hint, level, lockTtlSeconds, clientId, timeout)` → `LockStatus` | Взять лок уровня READ/WRITE/GLOBAL; `lockTtlSeconds` — время блокировки в секундах, по истечении лок снимается автоматически |
+| `lock(key, hint, level, clientId, duration, timeout)` → `LockStatus` | Взять лок уровня READ/WRITE/GLOBAL. Время блокировки передаётся как Java `Duration`. Сервер учитывает его с точностью до секунды и снимает лок по истечении срока. |
 | `unlock(key, hint, clientId, timeout)` → `LockStatus` | Снять лок (только владелец) |
+
+## Запуск примера на Java
+
+Запустите standalone-ноду и установите Java SDK по инструкции
+[быстрого старта](../getting-started/getting_started_ru.md). Из корня репозитория
+запустите [LocksExample.java](java/src/main/java/com/hurricache/examples/LocksExample.java).
+
+```sh
+mvn -f datatypes/java/pom.xml compile exec:java '-Dexample.mainClass=com.hurricache.examples.LocksExample'
+```
+
+По умолчанию пример подключается к `127.0.0.1:50000`. Для подключения к другому
+адресу задайте `HURRICACHE_HOST` или `HURRICACHE_PORT`.
+
+При каждом запуске пример создаёт новый ключ со значением int64 и TTL данных
+пять минут. Клиент A берёт `WRITE_LOCK` на 30 секунд и увеличивает значение с
+`10` до `11`. Пока лок действует, клиент B может прочитать ключ. Попытка записи
+возвращает ошибку gRPC `PERMISSION_DENIED`, а попытка снять лок возвращает
+результат `CANT_UNLOCK`. Клиент A снимает лок в блоке `finally`, после чего
+клиент B увеличивает значение до `12`.
+
+```text
+Client A lock: OK
+Client A incremented value: 11
+Client B write while locked: PERMISSION_DENIED
+Client B unlock: CANT_UNLOCK
+Client A unlock: OK
+Client B incremented value after unlock: 12
+```
 
 ## Правила
 

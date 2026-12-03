@@ -8,13 +8,45 @@ partition owner — no relays.
 
 | Mode | Behavior |
 |---|---|
-| `MASTER` | Operations go to the partition master only |
+| `MASTER` | Use the partition master when listed in the routing table |
 | `MASTER_THAN_BACKUP` | Master first; replica if the master is unavailable |
-| `BACKUP` | Replica only (offload reads from the master) |
+| `BACKUP` | Use the partition replica when listed in the routing table |
 | `LB_SMART` | Balancing between master and replica |
 
 The mode can be switched on the fly: `client.setMode(Mode.BACKUP)` returns the client
-for call chaining.
+for call chaining. The override applies to subsequent calls on the current thread until
+`client.clearMode()` is called. Clear it in a `finally` block.
+
+## Run the Java example
+
+Start with a running HurriCache cluster that has replicas. The machine running Java needs
+to reach both the coordinator addresses and the data-node addresses advertised by the
+cluster. Use the same JDK and installed Java client SDK as in
+[Getting Started](../getting-started/getting_started_en.md).
+
+From the repository root, set `HURRICACHE_COORDINATORS` to a comma-separated list of
+coordinator `host:port` addresses and run
+[ClusterClientExample.java](java/src/main/java/com/hurricache/examples/ClusterClientExample.java).
+The addresses below are examples. Substitute the addresses of your cluster.
+
+```bash
+export HURRICACHE_COORDINATORS='127.0.0.1:51000,127.0.0.1:61000,127.0.0.1:21000'
+mvn -f cluster-client/java/pom.xml compile exec:java
+```
+
+```powershell
+$env:HURRICACHE_COORDINATORS = '127.0.0.1:51000,127.0.0.1:61000,127.0.0.1:21000'
+mvn -f cluster-client/java/pom.xml compile exec:java
+```
+
+The example waits up to 30 seconds for the routing table. It creates two keys with
+distinct strong hashes and one shared weak hash, which places both keys in the same
+partition. Each key expires after five minutes.
+
+A successful run prints `MASTER read: total=42, items=3` and
+`BACKUP read: total=42, items=3`. The latter read allows up to 10 seconds for the
+writes to reach the replicas. If the partition has no backup in the routing table,
+the SDK uses the master, so use a replicated cluster to observe replica reads.
 
 ## Topology and routing
 

@@ -21,6 +21,31 @@
 | `removeAt(key, pos)` → `Integer` | Удалить по позиции | |
 | `getSize(key)` → `Integer` | Длина списка | |
 
+## Запуск примера на Java
+
+Запустите standalone-ноду и установите Java SDK по инструкции
+[быстрого старта](../getting-started/getting_started_ru.md). Из корня репозитория
+запустите [LinkedListExample.java](java/src/main/java/com/hurricache/examples/LinkedListExample.java).
+
+```sh
+mvn -f datatypes/java/pom.xml compile exec:java '-Dexample.mainClass=com.hurricache.examples.LinkedListExample'
+```
+
+По умолчанию пример подключается к `127.0.0.1:50000`. Для подключения к другому
+адресу задайте `HURRICACHE_HOST` или `HURRICACHE_PORT`.
+
+При каждом запуске пример создаёт новый список с TTL пять минут и начальным значением
+`2`. `pushHead` добавляет `1` в начало, а `pushTail` добавляет `3` в конец.
+Затем `popHead` и `popTail` атомарно удаляют и возвращают по одному элементу.
+В списке остаётся `2`.
+
+```text
+After pushes: [1, 2, 3]
+Popped head: 1
+Popped tail: 3
+Remaining list: [2]
+```
+
 ## Замечания
 
 - Все pop/push атомарны на сервере — два клиента не заберут один элемент.

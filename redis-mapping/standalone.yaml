@@ -1,0 +1,5 @@
+cache_server_ip: 0.0.0.0
+cache_port: 50000
+partitions: 32
+num_threads: 1
+storage_directory: /tmp/hurricache

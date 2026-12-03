@@ -21,6 +21,30 @@ Use cases: task queues, stacks, event journals with double-ended access.
 | `removeAt(key, pos)` → `Integer` | Remove by position | |
 | `getSize(key)` → `Integer` | List length | |
 
+## Run the Java example
+
+Start a standalone node and install the Java SDK as described in
+[Getting Started](../getting-started/getting_started_en.md). From the repository root,
+run [LinkedListExample.java](java/src/main/java/com/hurricache/examples/LinkedListExample.java).
+
+```sh
+mvn -f datatypes/java/pom.xml compile exec:java '-Dexample.mainClass=com.hurricache.examples.LinkedListExample'
+```
+
+The example connects to `127.0.0.1:50000` by default. To use another endpoint, set
+`HURRICACHE_HOST` or `HURRICACHE_PORT`.
+
+Each run creates a fresh list with a five-minute TTL and an initial value of `2`.
+`pushHead` prepends `1` and `pushTail` appends `3`. Then `popHead` and `popTail`
+each atomically remove and return one element, leaving `2` in the list.
+
+```text
+After pushes: [1, 2, 3]
+Popped head: 1
+Popped tail: 3
+Remaining list: [2]
+```
+
 ## Notes
 
 - All pop/push operations are atomic server-side — two clients can never take the same

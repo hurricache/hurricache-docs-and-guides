@@ -2,6 +2,8 @@
 
 A step-by-step path from a running Redis to HurriCache without stopping the service.
 
+For a runnable example of copying data and switching reads, see the [Redis migration rehearsal](redis_rehearsal_en.md).
+
 ## Step 0. Check command coverage
 
 Compare your command set against the coverage table:

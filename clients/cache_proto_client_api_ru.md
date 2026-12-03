@@ -5,6 +5,8 @@
 `grpc/src/async_server_raw.cxx`, `grpc/src/async_server_lists.cxx`,
 `grpc/src/async_server_hashes.cxx`, `grpc/src/async_server_atomics.cxx`.
 
+Первые вызовы gRPC можно выполнить по [инструкции для grpcurl](../proto/grpcurl_walkthrough_ru.md).
+
 ---
 
 ## 1. Общие сведения
