@@ -6,7 +6,7 @@ This repository contains the HurriCache guides and runnable examples. The server
 
 - `README.md` is the main documentation index. `getting-started/`, `datatypes/`, `redis-mapping/`, `migration/`, and `error-handling/` cover getting started and day-to-day client use.
 - `cluster-client/`, `consistency/`, `lifecycle/`, `performance/`, `server-config/`, `tls/`, and `operations/` cover client routing, guarantees, configuration, and operations.
-- `clients/` and `proto/` contain parallel copies of the bilingual gRPC client-developer guide. The copies differ in their note on relayed creates. Check both directories when changing shared protocol behavior.
+- `clients/` and `proto/` contain parallel copies of the bilingual gRPC client-developer guide. The copies differ only in the relative link to the grpcurl walkthrough. Check both directories when changing shared protocol behavior.
 - `patterns-and-recipes/` contains the bilingual recipe catalog. The two language versions share runnable examples under `examples/python/<recipe>/` and `examples/go/<recipe>/`, with connection helpers under `clients/`.
 - `cluster-compose/` contains a three-node Compose demo with Prometheus and Grafana. `generate_configs.py` writes the node and Prometheus YAML into the bind-mounted `configs/` directory. Grafana reads dashboard JSON from `dashboards/` and provisioning YAML from `grafana/provisioning/`.
 - `charging-emulator/` is a Maven project that compares HurriCache CAS with PostgreSQL conditional updates under a telecom charging workload.

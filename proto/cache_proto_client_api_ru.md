@@ -85,7 +85,7 @@
 
 | RPC | Request | Response | Куда применимо |
 |---|---|---|---|
-| `createKeyValue` | `CreateRequest{key, optional container_key (ContainerKey), value}` | `KeyHintResponse{keyHint, optional relayed}` | Скаляры |
+| `createKeyValue` | `CreateRequest{key, optional container_key (ContainerKey), value}` | `KeyHintResponse{keyHint}` | Скаляры |
 | `getValue` | `GetRequest{key}` | `ValueResponse{optional value_unordered, optional value_ordered, optional keyHint}` | Скаляры |
 | `getAndDeleteValue` | `GetRequest` | `ValueResponse` | Скаляры |
 | `existKey` | `GetRequest` | `BoolResponse` | Все типы |
@@ -178,7 +178,7 @@
 
 **Редирект**: при `FAILED_PRECONDITION` клиент должен прочитать `x-fastcache-route` из trailing metadata и повторить запрос на указанную ноду.
 
-**Исключение**: `createKeyValue` и `createContainer` при неверной ноде возвращают статус `OK` с `KeyHintResponse.relayed = true` (запрос был переслан сервером самостоятельно) — адрес ноды в этом случае в status message.
+**Механика универсальна**: редирект действует для всех операций без исключений, включая `createKeyValue` и `createContainer` — при неверной ноде они тоже возвращают `FAILED_PRECONDITION` с адресом владельца (сервер сам запрос не пересылает). Ответы create детерминированы: `OK` — объект создан на ноде-владельце, `ALREADY_EXISTS` — объект уже существует. Повтор create после потери ответа безопасен: идемпотентность обеспечивается трактовкой `ALREADY_EXISTS` как успеха. Поле `KeyHintResponse.relayed` больше не используется (сервер его не выставляет).
 
 ### 4.2 Методы, кодирующие результат в payload (статус почти всегда OK)
 
@@ -338,7 +338,7 @@
 | RPC | Обязательное / важное |
 |---|---|
 | Любой | `Key.payload` (байты ключа); `Key.clientId` — если нужны локи/идентификация |
-| `createKeyValue` | `key`, `value` (payload + опционально `ttl`, `value_type`); обработать `relayed=true` |
+| `createKeyValue` | `key`, `value` (payload + опционально `ttl`, `value_type`) |
 | `createContainer` | `key`, `type` (не UNDEFINED), массивы начального наполнения по типу |
 | `setTtl` | `ttl` обязателен, абсолютный epoch-мс |
 | `lockObject` | `lockType`, `clientId` (и в `Key`, и в `LockRequest`); `lockDuration` = абсолютный epoch-с |
@@ -354,7 +354,7 @@
 
 1. Генерируйте стабы из `cache.proto` штатным `protoc` + gRPC-плагином вашего языка (`package hurricache`).
 2. Всегда проверяйте **и gRPC-статус, и payload** — часть ошибок закодирована в ответах (`BoolResponse.value`, `LockStatus`, `IntResponse.size`).
-3. Реализуйте обработку редиректа: `FAILED_PRECONDITION` + metadata `x-fastcache-route` → повтор на целевую ноду; `relayed=true` → успех без повтора.
+3. Реализуйте обработку редиректа: `FAILED_PRECONDITION` + metadata `x-fastcache-route` → повтор на целевую ноду. Механика едина для всех операций, включая create.
 4. Кэшируйте `KeyHint` из ответов и подставляйте в последующие запросы по тому же ключу — ускоряет маршрутизацию.
 5. Для стримов читайте до `OK`, собирая батчи по типу контейнера (см. 4.6); не забудьте про пары ключ/значение по индексу для MAP-типов.
 6. Проверяйте presence `optional`-полей (`ttl` в `TtlResponse`, `value` в `ValueResponse` и т.д.), а не значения по умолчанию.

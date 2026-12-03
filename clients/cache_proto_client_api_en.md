@@ -85,7 +85,7 @@ Table columns: RPC → request → response → implementation file → applicab
 
 | RPC | Request | Response | Applies to |
 |---|---|---|---|
-| `createKeyValue` | `CreateRequest{key, optional container_key (ContainerKey), value}` | `KeyHintResponse{keyHint, optional relayed}` | Scalars |
+| `createKeyValue` | `CreateRequest{key, optional container_key (ContainerKey), value}` | `KeyHintResponse{keyHint}` | Scalars |
 | `getValue` | `GetRequest{key}` | `ValueResponse{optional value_unordered, optional value_ordered, optional keyHint}` | Scalars |
 | `getAndDeleteValue` | `GetRequest` | `ValueResponse` | Scalars |
 | `existKey` | `GetRequest` | `BoolResponse` | All types |
@@ -178,9 +178,7 @@ The server uses a single error mapping (`checkError`):
 
 **Redirect**: on `FAILED_PRECONDITION` the client must read `x-fastcache-route` from trailing metadata and retry the request against that node.
 
-**Exception**: `createKeyValue` and `createContainer` on the wrong node return status `OK` with `KeyHintResponse.relayed = true` (the server forwarded the request itself) — the node address is in the status message.
-
-**Note for tests**: a relayed create is acknowledged at the entry node and lands on the owner asynchronously — the object becomes visible within ~100 ms. Production clients need no special handling; only tests that assert immediately after a create should wait ~100 ms (or poll for existence) when the returned hint has `relayed = true`.
+**Universal mechanics**: the redirect applies to every operation without exceptions, including `createKeyValue` and `createContainer` — on the wrong node they also return `FAILED_PRECONDITION` with the owner address (the server never forwards the request itself). Create responses are deterministic: `OK` — the object was created on the owner node, `ALREADY_EXISTS` — the object already exists. Retrying a create after a lost response is safe: treating `ALREADY_EXISTS` as success makes creation idempotent. The `KeyHintResponse.relayed` field is no longer used (the server never sets it).
 
 ### 4.2 Methods that encode the result in the payload (status almost always OK)
 
@@ -341,7 +339,7 @@ Difference from the public service: routing/lock errors do not apply (nodes are 
 | RPC | Required / important |
 |---|---|
 | Any | `Key.payload` (key bytes); `Key.clientId` — if locks/identification are needed |
-| `createKeyValue` | `key`, `value` (payload + optional `ttl`, `value_type`); handle `relayed=true` |
+| `createKeyValue` | `key`, `value` (payload + optional `ttl`, `value_type`) |
 | `createContainer` | `key`, `type` (not UNDEFINED), initial-fill arrays matching the type |
 | `setTtl` | `ttl` is required, absolute epoch-ms |
 | `lockObject` | `lockType`, `clientId` (in both `Key` and `LockRequest`); `lockDuration` = absolute epoch-s |
@@ -357,7 +355,7 @@ Difference from the public service: routing/lock errors do not apply (nodes are 
 
 1. Generate stubs from `cache.proto` with the standard `protoc` + gRPC plugin for your language (`package hurricache`).
 2. Always check **both the gRPC status and the payload** — some errors are encoded in responses (`BoolResponse.value`, `LockStatus`, `IntResponse.size`).
-3. Implement redirect handling: `FAILED_PRECONDITION` + `x-fastcache-route` metadata → retry on the target node; `relayed=true` → success without a retry.
+3. Implement redirect handling: `FAILED_PRECONDITION` + `x-fastcache-route` metadata → retry on the target node. The mechanics is uniform for all operations, including create.
 4. Cache `KeyHint` values from responses and pass them back in subsequent requests for the same key — this speeds up routing.
 5. For streams, read until `OK`, assembling chunks according to the container type (see 4.6); remember the index-paired key/value arrays for MAP types.
 6. Check presence of `optional` fields (`ttl` in `TtlResponse`, `value` in `ValueResponse`, etc.) rather than relying on default values.
