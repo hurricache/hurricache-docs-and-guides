@@ -125,8 +125,8 @@
 
 | RPC | Request | Response | Куда применимо |
 |---|---|---|---|
-| `getElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` | VECTOR, LIST (индексы), ORDERED_MAP, ORDERED_SET (веса) |
-| `getAndDeleteElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` (удалённые элементы) | VECTOR, LIST (индексы), ORDERED_SET, ORDERED_MAP (веса) |
+| `getElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` | VECTOR, LIST, QUEUE (индексы), ORDERED_MAP, ORDERED_SET (веса) |
+| `getAndDeleteElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` (удалённые элементы) | VECTOR, LIST, QUEUE (индексы), ORDERED_SET, ORDERED_MAP (веса) |
 
 ### 3.8 Удаления
 
@@ -237,7 +237,7 @@
 
 ### 4.6.1 `getAndDeleteElementsInRange` (стримовое удаление)
 
-- Семантика диапазона как у `getElementsInRange`: `[pos, end]` включительно; по умолчанию `pos=0`, `end` = size-1 (VECTOR/LIST) или `UINT64_MAX` (ORDERED_*, веса).
+- Семантика диапазона как у `getElementsInRange`: `[pos, end]` включительно; по умолчанию `pos=0`, `end` = size-1 (VECTOR/LIST/QUEUE) или `UINT64_MAX` (ORDERED_*, веса).
 - Границы **не зависят от направления**: при `pos > end` они меняются местами — `reverse` влияет только на **порядок выдачи**, удаляемое множество одинаково.
 - Реализация: подходящие элементы под writer-lock переносятся во временный буфер, затем стримятся порциями по 64 уже без лока. Удаление атомарно, даже если клиент оборвёт стрим (элементы уже изъяты из контейнера).
 - Пустой контейнер или диапазон без совпадений → пустой стрим со статусом `OK` (не ошибка).
@@ -343,7 +343,7 @@
 | `setTtl` | `ttl` обязателен, абсолютный epoch-мс |
 | `lockObject` | `lockType`, `clientId` (и в `Key`, и в `LockRequest`); `lockDuration` = абсолютный epoch-с |
 | `getElementAtPosition` и позиционные | `pos` = индекс (VECTOR/LIST) или вес (ORDERED_*) |
-| `getElementsInRange` | `pos`, `end` (включительно), `reverse`; только VECTOR/LIST/ORDERED_MAP/ORDERED_SET |
+| `getElementsInRange` | `pos`, `end` (включительно), `reverse`; только VECTOR/LIST/QUEUE/ORDERED_MAP/ORDERED_SET |
 | `addElement` | массивы значений/пар по типу контейнера; `pos` только для VECTOR/LIST |
 | `addElementToPositionByValue` | `pos` — **Value**-пивот, `isBefore`, `value[]` |
 | `deleteFromContainerByKeyValue` | `values[]` для всех; для MAP/ORDERED_MAP ещё и `keys[]` |

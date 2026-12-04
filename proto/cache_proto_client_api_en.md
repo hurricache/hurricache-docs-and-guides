@@ -125,8 +125,8 @@ Table columns: RPC → request → response → implementation file → applicab
 
 | RPC | Request | Response | Applies to |
 |---|---|---|---|
-| `getElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` | VECTOR, LIST (indexes), ORDERED_MAP, ORDERED_SET (weights) |
-| `getAndDeleteElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` (deleted elements) | VECTOR, LIST (indexes), ORDERED_SET, ORDERED_MAP (weights) |
+| `getElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` | VECTOR, LIST, QUEUE (indexes), ORDERED_MAP, ORDERED_SET (weights) |
+| `getAndDeleteElementsInRange` | `KeyPositionRequest{pos, end, reverse}` | **stream** `BatchValueResponse` (deleted elements) | VECTOR, LIST, QUEUE (indexes), ORDERED_SET, ORDERED_MAP (weights) |
 
 ### 3.8 Deletions
 
@@ -237,7 +237,7 @@ The server uses a single error mapping (`checkError`):
 
 ### 4.6.1 `getAndDeleteElementsInRange` (streamed delete)
 
-- Range semantics mirror `getElementsInRange`: inclusive `[pos, end]`; defaults: `pos=0`, `end` = container size-1 (VECTOR/LIST) or `UINT64_MAX` (ORDERED_*, weights).
+- Range semantics mirror `getElementsInRange`: inclusive `[pos, end]`; defaults: `pos=0`, `end` = container size-1 (VECTOR/LIST/QUEUE) or `UINT64_MAX` (ORDERED_*, weights).
 - Range boundaries are **order-agnostic**: if `pos > end` they are swapped — `reverse` only changes the **output order**, the deleted set is identical.
 - Implementation: matching elements are moved to a temporary buffer under the container's writer lock, then streamed in 64-element chunks without holding the lock. The write itself is therefore atomic even if the client disconnects mid-stream (elements are already removed from the container).
 - An empty container or a range that matches nothing → empty stream with `OK` (not an error).
@@ -344,7 +344,7 @@ Difference from the public service: routing/lock errors do not apply (nodes are 
 | `setTtl` | `ttl` is required, absolute epoch-ms |
 | `lockObject` | `lockType`, `clientId` (in both `Key` and `LockRequest`); `lockDuration` = absolute epoch-s |
 | `getElementAtPosition` and positional ops | `pos` = index (VECTOR/LIST) or weight (ORDERED_*) |
-| `getElementsInRange` | `pos`, `end` (inclusive), `reverse`; only VECTOR/LIST/ORDERED_MAP/ORDERED_SET |
+| `getElementsInRange` | `pos`, `end` (inclusive), `reverse`; only VECTOR/LIST/QUEUE/ORDERED_MAP/ORDERED_SET |
 | `addElement` | value/pair arrays matching the container type; `pos` only for VECTOR/LIST |
 | `addElementToPositionByValue` | `pos` is a **Value** pivot, `isBefore`, `value[]` |
 | `deleteFromContainerByKeyValue` | `values[]` for all types; plus `keys[]` for MAP/ORDERED_MAP |
