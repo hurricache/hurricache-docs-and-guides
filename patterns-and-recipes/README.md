@@ -3,12 +3,12 @@
 Каталог ведёт разработчика **от бизнес-проблемы к правильному API HurriCache**.
 Каждый рецепт существует в двух полноценных версиях: русской (`.ru.md`) и
 английской (`.en.md`); код примеров ([`examples/python/`](examples/python),
-[`examples/go/`](examples/go)) общий для обеих.
+[`examples/go/`](examples/go), [`examples/java/`](examples/java)) общий для обеих.
 
 The catalog takes you **from a business problem to the right HurriCache API**.
 Every recipe ships in two full versions: Russian (`.ru.md`) and English
 (`.en.md`); the example code ([`examples/python/`](examples/python),
-[`examples/go/`](examples/go)) is shared by both.
+[`examples/go/`](examples/go), [`examples/java/`](examples/java)) is shared by both.
 
 Преамбула по Key Ownership (семантика `clientid`, матрица доступа, сравнение
 CAS/Locks/Key Ownership, оговорка «не ACL») — обязательна перед рецептами

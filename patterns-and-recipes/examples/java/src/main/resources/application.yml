@@ -1,0 +1,18 @@
+# Recipe examples run against either a standalone node or a cluster.
+# Override via env relaxed binding: HURRICACHE_MODE, HURRICACHE_ENDPOINT,
+# HURRICACHE_COORDINATORS (comma-separated), HURRICACHE_TLS_ENABLED and
+# HURRICACHE_TLS_CA_FILE / HURRICACHE_TLS_CERT_FILE / HURRICACHE_TLS_KEY_FILE /
+# HURRICACHE_TLS_SERVER_NAME when TLS is enabled on the server.
+hurricache:
+  mode: standalone
+  endpoint: 127.0.0.1:40000
+  coordinators:
+    - 127.0.0.1:51000
+
+spring:
+  main:
+    banner-mode: "off"
+
+logging:
+  level:
+    root: warn

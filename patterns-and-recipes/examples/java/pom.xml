@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.7</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.hurricache</groupId>
+    <artifactId>hurricache-recipes-java-examples</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <name>HurriCache Recipes (Spring Boot)</name>
+    <description>
+        Runnable Spring Boot implementations of all 28 HurriCache recipes from the
+        patterns-and-recipes catalog. Uses hurricache-spring-boot-starter for wiring.
+    </description>
+
+    <properties>
+        <java.version>24</java.version>
+    </properties>
+
+    <!-- JitPack is where the starter artifact comes from (built from the GitHub tag,
+         no local install needed) -->
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.github.hurricache.hurricache-java-sdk</groupId>
+            <artifactId>hurricache-spring-boot-starter</artifactId>
+            <version>hurricache-sdk-26.50</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+    </dependencies>
+</project>
