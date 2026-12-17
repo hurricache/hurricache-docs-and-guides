@@ -27,7 +27,7 @@ def claim(cache, current, queue_hint, current_hint):
     if not result.success:
         raise RuntimeError(result.message)
     assert result.value is not None
-    return result.value.require_bytes()
+    return result
 
 
 def main() -> None:
@@ -42,8 +42,11 @@ def main() -> None:
         current = CURRENT
         current_hint = KeyHintData(weak_hash=queue_hint.weak_hash)
 
-        job = claim(cache, current, queue_hint, current_hint)
+        claimed = claim(cache, current, queue_hint, current_hint)
+        assert claimed is not None and claimed.value is not None
+        job = claimed.value.require_bytes()
         assert job == b"job-1"
+        current_hint = claimed.hint or current_hint
         print(f"claimed: {job.decode()}")
 
         retry = cache.move(current, QUEUE, src_hint=current_hint, dst_hint=queue_hint,
@@ -52,7 +55,10 @@ def main() -> None:
         assert cache.get_size(QUEUE) == 1
         print("returned to the pending tail for retry")
 
-        assert claim(cache, current, queue_hint, current_hint) == b"job-1"
+        completed = claim(cache, current, queue_hint, current_hint)
+        assert completed is not None and completed.value is not None
+        assert completed.value.require_bytes() == b"job-1"
+        current_hint = completed.hint or current_hint
         assert cache.remove(current, hint=current_hint)
         assert cache.get_size(QUEUE) == 0
         print("INVARIANT OK: claim, retry, second claim and completion preserve the job")

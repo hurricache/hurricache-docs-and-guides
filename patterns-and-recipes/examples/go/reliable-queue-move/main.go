@@ -42,6 +42,9 @@ func claim(ctx context.Context, client *hurricache.Client) ([]byte, error) {
 	if !result.Success() {
 		return nil, fmt.Errorf("move: %s", result.GetMessage())
 	}
+	if result.Hint != nil {
+		currentHint = result.Hint
+	}
 	if result.Value == nil || result.Value.Value == nil {
 		return nil, fmt.Errorf("move returned no value")
 	}
