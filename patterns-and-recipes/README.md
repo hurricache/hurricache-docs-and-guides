@@ -47,3 +47,4 @@ CAS/Locks/Key Ownership, оговорка «не ACL») — обязательн
 | 26 | Workflow Step Ownership | clientid lock + handover | [ru](ownership/workflow-step-ownership.ru.md) | [en](ownership/workflow-step-ownership.en.md) |
 | 27 | Protected Configuration | clientid long hold + re-lock | [ru](ownership/protected-configuration.ru.md) | [en](ownership/protected-configuration.en.md) |
 | 28 | State Partitioning by Owner | clientid lock per partition | [ru](ownership/state-partitioning.ru.md) | [en](ownership/state-partitioning.en.md) |
+| 29 | Reliable Queue Handoff with MOVE | atomic queue/scalar handoff, optional returned value, retry | [ru](concurrency/reliable-queue-move.ru.md) | [en](concurrency/reliable-queue-move.en.md) |

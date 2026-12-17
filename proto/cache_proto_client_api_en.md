@@ -28,6 +28,7 @@ To make your first raw gRPC calls, follow the [grpcurl walkthrough](grpcurl_walk
 | `async_server_lists.cxx` | `registerLists` | Containers: `createContainer`, `getContainer`, head/tail/positional reads and deletes, insertions, ranges |
 | `async_server_hashes.cxx` | `registerContainers` | Per-element-key operations inside MAP/ORDERED_MAP/SET + `deleteFromContainerByKey` |
 | `async_server_atomics.cxx` | `registerAtomics` | Atomics: `atomicExchange/Add/Sub/Or/And/Xor`, `atomicCompareAndSet` |
+| `async_server_move.cxx` | `registerMove` | Atomic scalar/container data movement: `moveData`; replicated as `MOVE_DATA` |
 
 ---
 
@@ -159,6 +160,34 @@ Table columns: RPC → request → response → implementation file → applicab
 | `atomicXor` | `CreateRequest` | `ValueResponse` (old) | INT only (scalars or container elements) |
 | `atomicCompareAndSet` | `AtomicCas{key, expected, toSet}` | `AtomicCasRes{bool result, optional expected (actual value on failure)}` | INT/DOUBLE scalars |
 
+### 3.11 Atomic data movement (`async_server_move.cxx`)
+
+`moveData(MoveRequest) returns (MoveResponse)` atomically removes a value from the source and inserts it at the destination. No application-side read/delete/insert sequence is involved. Values and payload buffers are transferred without a data copy; changing between ordered and unordered representations preserves the payload and TTL.
+
+| Endpoint | Selector | Supported source/destination |
+|---|---|---|
+| Top-level scalar | no selector | source and destination |
+| VECTOR / LIST / QUEUE | `srcIndex` / `dstIndex` | source and destination; `0` is the head, `UINT64_MAX` is the tail, another value is a zero-based position |
+| MAP | `srcContainerKey` / `dstContainerKey` | entry key |
+| ORDERED_MAP | unordered key or `*ContainerOrderedKey` | key only, or exact key+weight; an empty ordered-key payload selects by weight |
+| ORDERED_SET | `*ContainerOrderedKey` | exact bytes+weight, or weight only with an empty payload; destination weight comes from this selector |
+| SET | empty `dstContainerKey` | destination only; MOVE from SET returns `MOVE_NOT_APPLICABLE` |
+
+For a move within one indexed container, `dstIndex` is applied after source removal. The destination must not already contain the target scalar key, MAP key, or equal SET/ORDERED_SET element. Such conflicts return `MOVE_DST_ALREADY_EXIST` and leave the source untouched. Moving a value onto its current MAP/SET/ORDERED_SET location is a successful no-op.
+
+`MoveResponse` contains `result`, optional diagnostic `message`, optional `value`, and `destinationKeyHint`. Set `return_value=true` to receive the moved value without a follow-up `GET`. The full destination hint contains both weak and strong hashes and can be used for subsequent addressing.
+
+Destination placement is controlled by `MoveRequest.dstKey.keyHint` (the destination endpoint hint in SDKs). A supplied weak hash selects the logical partition; an omitted strong hash is computed from the actual destination key. After a successful MOVE, reuse the returned `destinationKeyHint` for every subsequent `GET`, `REMOVE`, or MOVE of that destination. This is required when the requested placement differs from the key's default placement; otherwise a later call may address another partition or miss the key.
+
+| Result | Meaning |
+|---|---|
+| `MOVE_OK` | Move applied, or a duplicate replication was already applied |
+| `MOVE_SRC_NOT_FOUND` | Source key/element is absent or the source selector is invalid |
+| `MOVE_DST_NOT_FOUND` | Destination container is absent |
+| `MOVE_NOT_APPLICABLE` | Unsupported type, selector, tenancy, or placement |
+| `MOVE_DST_ALREADY_EXIST` | Destination is occupied; no source mutation |
+| `MOVE_DIFFERENT_PARTITIONS` | Partition precondition is not met |
+
 ---
 
 ## 4. Semantics that matter for clients
@@ -221,6 +250,16 @@ The server uses a single error mapping (`checkError`):
   - `container_key.container_key` — element with that key in MAP/ORDERED_MAP.
 - The whole `CreateRequest` is replicated to backups (`ATOMIC_*` commands) — the replica applies the same operation to the same element.
 - Error mapping for container atomics: `NOT_FOUND` — container or element key not found; `OUT_OF_RANGE` — index out of bounds (and overflow as for scalars); `INTERNAL` — container type not supported (only VECTOR, LIST, MAP, ORDERED_MAP); `INVALID_ARGUMENT` — wrong addressing form (`pos` for maps, key for VECTOR/LIST) or a non-numeric element.
+
+### 4.5.1 Atomic movement
+
+- By default, source and destination keys must hash to the same logical partition. The operation holds that partition's write lock for the whole move.
+- `allow_cross_partition=true` additionally permits two partitions on the same node. Both partition locks are acquired in ascending partition-index order. Cross-node movement is rejected with `MOVE_DIFFERENT_PARTITIONS`.
+- A wrong node for an otherwise single-partition move returns the usual `FAILED_PRECONDITION` route. Cross-partition requests do not perform distributed two-node moves.
+- Source and destination must use the same effective `clientId`; key locks are checked on both objects.
+- Scalar TTL and element TTL are preserved. Destination containers retain their own TTL. An expired scalar destination is replaced; an expired destination container is `MOVE_DST_NOT_FOUND`.
+- Successful moves are replicated as `MOVE_DATA` with one shared version/timestamp for source and destination. A duplicate detected from destination metadata is acknowledged without applying the move again.
+- Result-level failures normally use gRPC `OK` and a non-OK `MoveResponse.result`. Protocol decoding, lock access, and routing failures use the corresponding gRPC status.
 
 ### 4.6 Streaming (`getContainer`, `getElementsInRange`)
 
