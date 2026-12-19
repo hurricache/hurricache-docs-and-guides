@@ -29,6 +29,7 @@ To make your first raw gRPC calls, follow the [grpcurl walkthrough](grpcurl_walk
 | `async_server_hashes.cxx` | `registerContainers` | Per-element-key operations inside MAP/ORDERED_MAP/SET + `deleteFromContainerByKey` |
 | `async_server_atomics.cxx` | `registerAtomics` | Atomics: `atomicExchange/Add/Sub/Or/And/Xor`, `atomicCompareAndSet` |
 | `async_server_move.cxx` | `registerMove` | Atomic scalar/container data movement: `moveData`; replicated as `MOVE_DATA` |
+| `async_server_swap.cxx` | `registerSwap` | Atomic exchange of two existing values: `swapData`; replicated as `SWAP_DATA` |
 
 ---
 
@@ -162,7 +163,7 @@ Table columns: RPC → request → response → implementation file → applicab
 
 ### 3.11 Atomic data movement (`async_server_move.cxx`)
 
-`moveData(MoveRequest) returns (MoveResponse)` atomically removes a value from the source and inserts it at the destination. No application-side read/delete/insert sequence is involved. Values and payload buffers are transferred without a data copy; changing between ordered and unordered representations preserves the payload and TTL.
+`moveData(ExchangeRequest) returns (MoveResponse)` atomically removes a value from the source and inserts it at the destination. No application-side read/delete/insert sequence is involved. Values and payload buffers are transferred without a data copy; changing between ordered and unordered representations preserves the payload and TTL.
 
 | Endpoint | Selector | Supported source/destination |
 |---|---|---|
@@ -173,11 +174,11 @@ Table columns: RPC → request → response → implementation file → applicab
 | ORDERED_SET | `*ContainerOrderedKey` | exact bytes+weight, or weight only with an empty payload; destination weight comes from this selector |
 | SET | empty `dstContainerKey` | destination only; MOVE from SET returns `MOVE_NOT_APPLICABLE` |
 
-For a move within one indexed container, `dstIndex` is applied after source removal. The destination must not already contain the target scalar key, MAP key, or equal SET/ORDERED_SET element. Such conflicts return `MOVE_DST_ALREADY_EXIST` and leave the source untouched. Moving a value onto its current MAP/SET/ORDERED_SET location is a successful no-op.
+For a move within one indexed container, `dstIndex` is applied after source removal. The destination must not already contain the target scalar key, MAP key, or equal SET/ORDERED_SET element. Such conflicts return `MOVE_DST_ALREADY_EXIST` and leave the source untouched. MOVE with identical source and destination top-level keys is rejected with `MOVE_NOT_APPLICABLE`, including repositioning within one container.
 
 `MoveResponse` contains `result`, optional diagnostic `message`, optional `value`, and `destinationKeyHint`. Set `return_value=true` to receive the moved value without a follow-up `GET`. The full destination hint contains both weak and strong hashes and can be used for subsequent addressing.
 
-Destination placement is controlled by `MoveRequest.dstKey.keyHint` (the destination endpoint hint in SDKs). A supplied weak hash selects the logical partition; an omitted strong hash is computed from the actual destination key. After a successful MOVE, reuse the returned `destinationKeyHint` for every subsequent `GET`, `REMOVE`, or MOVE of that destination. This is required when the requested placement differs from the key's default placement; otherwise a later call may address another partition or miss the key.
+Destination placement is controlled by `ExchangeRequest.dstKey.keyHint` (the destination endpoint hint in SDKs). A supplied weak hash selects the logical partition; an omitted strong hash is computed from the actual destination key. After a successful MOVE, reuse the returned `destinationKeyHint` for every subsequent `GET`, `REMOVE`, or MOVE of that destination. This is required when the requested placement differs from the key's default placement; otherwise a later call may address another partition or miss the key.
 
 | Result | Meaning |
 |---|---|
@@ -187,6 +188,22 @@ Destination placement is controlled by `MoveRequest.dstKey.keyHint` (the destina
 | `MOVE_NOT_APPLICABLE` | Unsupported type, selector, tenancy, or placement |
 | `MOVE_DST_ALREADY_EXIST` | Destination is occupied; no source mutation |
 | `MOVE_DIFFERENT_PARTITIONS` | Partition precondition is not met |
+
+### 3.12 Atomic exchange (`async_server_swap.cxx`)
+
+`swapData(ExchangeRequest) returns (MoveResponse)` atomically exchanges two existing addressable values. It never creates or removes a key or container element. Supported endpoints are SCALAR, VECTOR, LIST, QUEUE, MAP, and ORDERED_MAP, using the same selectors as MOVE. SET and ORDERED_SET return `MOVE_NOT_APPLICABLE` because they do not provide an addressable value for SWAP.
+
+Only values are exchanged, without copying payload buffers. Keys, sequence positions, ORDERED_MAP keys and weights stay fixed. TTL remains attached to the corresponding top-level address, and a destination container keeps its own TTL. Different elements within one container may be swapped; resolving both endpoints to the same element is a successful no-op with `SWAP_OK` and no replication command. `return_value` is not used by SWAP, and no value payload is returned.
+
+Placement, tenancy and lock checks mirror MOVE. `allow_cross_partition=true` permits only two partitions on the same node, with both partition locks acquired in ascending order. Successful changes replicate as `SWAP_DATA` with one shared version/timestamp.
+
+| Result | Meaning |
+|---|---|
+| `SWAP_OK` | Values exchanged, self-SWAP completed, or duplicate replication acknowledged |
+| `SWAP_SRC_NOT_FOUND` | Source key or addressed source element is absent |
+| `SWAP_DST_NOT_FOUND` | Destination key or addressed destination element is absent |
+| `SWAP_DIFFERENT_PARTITIONS` | Partition precondition is not met |
+| `MOVE_NOT_APPLICABLE` | Unsupported type, selector, or tenancy |
 
 ---
 
@@ -340,7 +357,7 @@ etc.) go through these two RPCs: the command is packed into `BatchCommand` (a un
 wrapper over `LockRequest`, `UnLockRequest`, `TtlRequest`, `UpdateRequest`,
 `CreateRequest`, `GetRequest`, `CreateContainerRequest`, `KeyPositionRequest`,
 `KeyRangeRequest`, `AddToRequest`, `AddToValRequest`, `RemoveFromContainerRequest`,
-`ContainerGetRequest`, `UpdateContainerRequest`, `AtomicCas`), with the kind set by
+`ContainerGetRequest`, `UpdateContainerRequest`, `AtomicCas`, `ExchangeRequest`), with the kind set by
 `ReplicationCommandType` (values in `cache.proto`).
 
 ### Versioned replication

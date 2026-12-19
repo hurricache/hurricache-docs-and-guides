@@ -29,6 +29,7 @@
 | `async_server_hashes.cxx` | `registerContainers` | Операции по ключу элемента внутри MAP/ORDERED_MAP/SET + `deleteFromContainerByKey` |
 | `async_server_atomics.cxx` | `registerAtomics` | Атомики: `atomicExchange/Add/Sub/Or/And/Xor`, `atomicCompareAndSet` |
 | `async_server_move.cxx` | `registerMove` | Атомарное перемещение скаляров и элементов контейнеров: `moveData`; репликация `MOVE_DATA` |
+| `async_server_swap.cxx` | `registerSwap` | Атомарный обмен двух существующих значений: `swapData`; репликация `SWAP_DATA` |
 
 ---
 
@@ -162,7 +163,7 @@
 
 ### 3.11 Атомарное перемещение данных (`async_server_move.cxx`)
 
-`moveData(MoveRequest) returns (MoveResponse)` атомарно удаляет значение из источника и вставляет его в назначение. Приложению не нужна последовательность read/delete/insert. Значения и буферы payload переносятся без копирования данных; при смене ordered/unordered-представления сохраняются payload и TTL.
+`moveData(ExchangeRequest) returns (MoveResponse)` атомарно удаляет значение из источника и вставляет его в назначение. Приложению не нужна последовательность read/delete/insert. Значения и буферы payload переносятся без копирования данных; при смене ordered/unordered-представления сохраняются payload и TTL.
 
 | Endpoint | Селектор | Поддержка источника/назначения |
 |---|---|---|
@@ -173,11 +174,11 @@
 | ORDERED_SET | `*ContainerOrderedKey` | точная пара байты+вес либо только вес при пустом payload; вес назначения берётся из селектора |
 | SET | пустой `dstContainerKey` | только назначение; MOVE из SET возвращает `MOVE_NOT_APPLICABLE` |
 
-При перемещении внутри одного индексированного контейнера `dstIndex` применяется после удаления источника. Если скалярный ключ, ключ MAP или равный элемент SET/ORDERED_SET уже существует в назначении, возвращается `MOVE_DST_ALREADY_EXIST`, а источник не изменяется. Перенос значения на его текущее место в MAP/SET/ORDERED_SET — успешный no-op.
+При перемещении внутри одного индексированного контейнера `dstIndex` применяется после удаления источника. Если скалярный ключ, ключ MAP или равный элемент SET/ORDERED_SET уже существует в назначении, возвращается `MOVE_DST_ALREADY_EXIST`, а источник не изменяется. MOVE с одинаковыми top-level ключами источника и назначения отклоняется с `MOVE_NOT_APPLICABLE`, включая reposition внутри одного контейнера.
 
 `MoveResponse` содержит `result`, опциональную диагностику `message`, опциональное `value` и `destinationKeyHint`. `return_value=true` возвращает перемещённое значение без дополнительного `GET`. Полный hint назначения содержит weak и strong hash и используется для дальнейшей адресации ключа.
 
-Placement назначения управляется через `MoveRequest.dstKey.keyHint` (hint destination endpoint в SDK). Переданный weak hash выбирает логический партишн; если strong hash не задан, сервер вычисляет его из фактического ключа назначения. После успешного MOVE возвращённый `destinationKeyHint` нужно использовать для каждого последующего `GET`, `REMOVE` или следующего MOVE этого ключа. Это обязательно, когда выбранный placement отличается от placement по умолчанию: иначе следующий вызов может обратиться к другому партишну или не найти ключ.
+Placement назначения управляется через `ExchangeRequest.dstKey.keyHint` (hint destination endpoint в SDK). Переданный weak hash выбирает логический партишн; если strong hash не задан, сервер вычисляет его из фактического ключа назначения. После успешного MOVE возвращённый `destinationKeyHint` нужно использовать для каждого последующего `GET`, `REMOVE` или следующего MOVE этого ключа. Это обязательно, когда выбранный placement отличается от placement по умолчанию: иначе следующий вызов может обратиться к другому партишну или не найти ключ.
 
 | Результат | Значение |
 |---|---|
@@ -187,6 +188,22 @@ Placement назначения управляется через `MoveRequest.ds
 | `MOVE_NOT_APPLICABLE` | Неподдерживаемый тип, селектор, tenant или размещение |
 | `MOVE_DST_ALREADY_EXIST` | Назначение занято; источник не изменён |
 | `MOVE_DIFFERENT_PARTITIONS` | Не выполнено условие по партишнам |
+
+### 3.12 Атомарный обмен (`async_server_swap.cxx`)
+
+`swapData(ExchangeRequest) returns (MoveResponse)` атомарно меняет местами два существующих адресуемых значения. Операция никогда не создаёт и не удаляет ключи или элементы контейнеров. Поддерживаются SCALAR, VECTOR, LIST, QUEUE, MAP и ORDERED_MAP с теми же селекторами, что и MOVE. SET и ORDERED_SET возвращают `MOVE_NOT_APPLICABLE`, поскольку не предоставляют адресуемый объект для SWAP.
+
+Меняются только значения, буферы payload не копируются. Ключи, позиции в последовательностях, ключи и weights ORDERED_MAP остаются на месте. TTL сохраняется за соответствующим top-level адресом, а контейнер назначения сохраняет собственный TTL. Можно менять разные элементы одного контейнера; если оба endpoint разрешились в один элемент, это успешный no-op с `SWAP_OK` без команды репликации. Поле `return_value` в SWAP не используется, payload в ответ не включается.
+
+Проверки placement, tenant и локов совпадают с MOVE. `allow_cross_partition=true` разрешает только два партишна на одной ноде; оба write-lock захватываются в порядке индексов. Успешный обмен реплицируется как `SWAP_DATA` с общей парой version/timestamp.
+
+| Результат | Значение |
+|---|---|
+| `SWAP_OK` | Значения обменены, self-SWAP завершён либо дубликат репликации подтверждён |
+| `SWAP_SRC_NOT_FOUND` | Нет исходного ключа или адресуемого элемента источника |
+| `SWAP_DST_NOT_FOUND` | Нет ключа или адресуемого элемента назначения |
+| `SWAP_DIFFERENT_PARTITIONS` | Не выполнено условие по партишнам |
+| `MOVE_NOT_APPLICABLE` | Неподдерживаемый тип, селектор или tenant |
 
 ---
 
@@ -339,7 +356,7 @@ Placement назначения управляется через `MoveRequest.ds
 `LockRequest`, `UnLockRequest`, `TtlRequest`, `UpdateRequest`, `CreateRequest`, `GetRequest`,
 `CreateContainerRequest`, `KeyPositionRequest`, `KeyRangeRequest`, `AddToRequest`,
 `AddToValRequest`, `RemoveFromContainerRequest`, `ContainerGetRequest`,
-`UpdateContainerRequest`, `AtomicCas`), тип — в `ReplicationCommandType`
+`UpdateContainerRequest`, `AtomicCas`, `ExchangeRequest`), тип — в `ReplicationCommandType`
 (значения см. в `cache.proto`).
 
 ### Версионная репликация
